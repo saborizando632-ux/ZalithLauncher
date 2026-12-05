@@ -27,7 +27,8 @@ val getBuildType = {
     buildType
 }
 
-val nameId = "com.movtery.zalithlauncher"
+val nameId = "com.movtery.zalithlauncher" // code namespace (do not change)
+val appId = "com.bluelauncher.app"        // Blue Launcher application id
 val generatedZalithDir = file("$buildDir/generated/source/zalith/java")
 val launcherAPPName = project.findProperty("launcher_app_name") as? String ?: error("The \"launcher_app_name\" property is not set in gradle.properties.")
 val launcherName = project.findProperty("launcher_name") as? String ?: error("The \"launcher_name\" property is not set in gradle.properties.")
@@ -54,11 +55,21 @@ android {
 
     signingConfigs {
         create("releaseBuild") {
-            val pwd = System.getenv("MOVTERY_KEYSTORE_PASSWORD")
-            storeFile = file("movtery-key.jks")
-            storePassword = pwd
-            keyAlias = "mtp"
-            keyPassword = pwd
+            // Blue Launcher: signs with the repo debug keystore by default (stable signature -> updates install over old builds).
+            // For a private release key, set BLUE_KEYSTORE_FILE / BLUE_KEYSTORE_PASSWORD / BLUE_KEY_ALIAS in CI secrets.
+            val ks = System.getenv("BLUE_KEYSTORE_FILE")
+            val pwd = System.getenv("BLUE_KEYSTORE_PASSWORD")
+            if (ks != null && pwd != null) {
+                storeFile = file(ks)
+                storePassword = pwd
+                keyAlias = System.getenv("BLUE_KEY_ALIAS") ?: "blue"
+                keyPassword = pwd
+            } else {
+                storeFile = file("debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
         create("customDebug") {
             storeFile = file("debug.keystore")
@@ -69,7 +80,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = nameId
+        applicationId = appId
         minSdk = 26
         targetSdk = 34
         versionCode = launcherVersionCode
@@ -79,7 +90,7 @@ android {
     }
 
     buildTypes {
-        val storageProviderId = "$nameId.storage_provider"
+        val storageProviderId = "$appId.storage_provider"
 
         getByName("debug") {
             applicationIdSuffix = ".debug"
